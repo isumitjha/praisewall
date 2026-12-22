@@ -4,6 +4,8 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+## [0.2.0]
+
 ### Added
 
 - Owners and editors get an email when a testimonial reaches the inbox, from the collection page or once its sender confirms their address: at most one an hour for each person and space, with a link to the testimonial and how many are waiting, and nothing the customer wrote. Each can turn it off on the space's Members page or with `updateMembership`. It starts on for every owner and editor, in existing spaces too.

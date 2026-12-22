@@ -1,6 +1,6 @@
 {
     "name": "praisewall",
-    "version": "0.1.0",
+    "version": "0.2.0",
     "private": true,
     "description": "Collect text and video testimonials from your customers and show them on your site, from your own server",
     "license": "AGPL-3.0-only",
