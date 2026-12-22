@@ -459,6 +459,40 @@ export function confirmSubmission(ctx: Ctx, ip: string, token: string) {
     });
 }
 
+/**
+ * A customer asks for a link to each testimonial they sent from an address: the link a permission
+ * request sends, where they can say no (or yes). The answer is the same whether there are any.
+ */
+export function requestPermissionLinks(ctx: Ctx, v: Viewer, p: P) {
+    ctx.limiter.take("customerLinksIp", ipKey(v.ip));
+    const s = publicSpace(ctx, p.space);
+    const address = email(p.email);
+    ctx.limiter.take("customerLinksEmail", address);
+    const rows = ctx.db.all<{ id: number }>(
+        `SELECT id FROM testimonials WHERE space_id = $s AND email = $e
+           AND status != 'unconfirmed' AND consent != 'withdrawn' ORDER BY id LIMIT 10`,
+        { s: s.id, e: address },
+    );
+    for (const { id } of rows) {
+        const token = customerLink(ctx, id, "permission", PERMISSION_MS);
+        enqueue(
+            ctx,
+            {
+                to: address,
+                subject: `Your testimonial for ${s.name}`,
+                text: `Here is the link you asked for. Open it within 30 days to read your testimonial for ${s.name} as it appears, and say whether ${s.name} may show it:\n\n${ctx.baseUrl}/permission?token=${token}\n\nIf you say no, it comes off ${s.name}'s website at once. If you didn't ask for this link, ignore this email: nothing changes.\n`,
+            },
+            id,
+        );
+    }
+    if (rows.length > 0)
+        audit(ctx, "public", "testimonial.links_requested", rows.map((r) => r.id).join(","));
+    return {
+        sent: true,
+        message: `If that address sent testimonials to ${s.name}, a link to each is on its way.`,
+    };
+}
+
 /** The customer answers a permission request: yes publishes it with their consent, no hides it. */
 export async function answerPermission(ctx: Ctx, ip: string, token: string, yes: boolean) {
     const answered = ctx.db.tx(() => {

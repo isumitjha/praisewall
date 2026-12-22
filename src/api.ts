@@ -46,6 +46,7 @@ const HANDLERS: Record<Exclude<OpName, Special>, Handler> = {
     me: users.me,
     getCollectionForm: testimonials.getCollectionForm,
     getWall,
+    requestPermissionLinks: testimonials.requestPermissionLinks,
     listSpaces: spaces.listSpaces,
     getSpace: spaces.getSpace,
     createSpace: spaces.createSpace,
