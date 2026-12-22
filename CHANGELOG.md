@@ -4,6 +4,10 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Fixed
+
+- A wall's average rating, and the `aggregateRating` in its schema.org markup, count every published testimonial with stars in the space. They counted only the testimonials the wall listed, so a wall of featured or tagged testimonials, or one with a `limit`, showed a different average for the same product.
+
 ## [0.1.0]
 
 ### Added
