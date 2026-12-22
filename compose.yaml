@@ -1,0 +1,45 @@
+# Self-hosting praisewall with Docker Compose.
+#
+# 1. Put the SMTP URL in smtp-url.txt next to this file (readable by user ID 1000), such as
+#      smtps://user:password@smtp.example.com:465
+#    It sends sign-in links, confirmation emails and permission requests.
+# 2. Set PRAISEWALL_BASE_URL below to the address your customers will see.
+# 3. docker compose up -d
+#    docker compose exec praisewall node dist/bin.js create-user --email you@example.com --admin true --yes
+#
+# Put a reverse proxy that serves HTTPS in front of port 8080, and let it accept uploads as
+# large as PRAISEWALL_MAX_VIDEO_MB (nginx: client_max_body_size).
+services:
+  praisewall:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      PRAISEWALL_BASE_URL: https://praise.example.com
+      PRAISEWALL_NAME: "Example testimonials"
+      PRAISEWALL_MAIL_FROM: "Example <hello@example.com>"
+      PRAISEWALL_SMTP_URL_FILE: /run/secrets/smtp-url
+      PRAISEWALL_MAX_VIDEO_MB: "100"
+      PRAISEWALL_MAX_VIDEO_SECONDS: "120"
+      # The reverse proxy sets X-Forwarded-For; without this everyone shares its address and
+      # its rate limits.
+      PRAISEWALL_TRUST_PROXY: "1"
+    secrets:
+      - smtp-url
+    volumes:
+      - praisewall-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+secrets:
+  smtp-url:
+    file: ./smtp-url.txt
+
+volumes:
+  praisewall-data:
