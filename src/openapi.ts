@@ -77,7 +77,10 @@ const PUBLIC_TESTIMONIAL = obj({
 const WALL = {
     space: obj({ slug: str, name: str, accent: str, logoUrl: nullable(str) }),
     testimonials: arr(PUBLIC_TESTIMONIAL),
-    rating: obj({ average: nullable({ type: "number" }), count: int }),
+    rating: {
+        ...obj({ average: nullable({ type: "number" }), count: int }),
+        description: "Every published testimonial with stars in the space, whatever the filters",
+    },
 };
 const SPACE = obj({
     slug: str,

@@ -4998,7 +4998,8 @@
                                 "type": "integer"
                             }
                         },
-                        "required": ["average", "count"]
+                        "required": ["average", "count"],
+                        "description": "Every published testimonial with stars in the space, whatever the filters"
                     }
                 },
                 "required": ["space", "testimonials", "rating"]
@@ -5125,7 +5126,8 @@
                                 "type": "integer"
                             }
                         },
-                        "required": ["average", "count"]
+                        "required": ["average", "count"],
+                        "description": "Every published testimonial with stars in the space, whatever the filters"
                     },
                     "html": {
                         "type": "string",

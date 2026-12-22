@@ -6,7 +6,7 @@
 
 praisewall gives each of your products a collection page where customers rate it, write a few words or record a short video in the browser, and agree to be published. You approve what comes in, and approved testimonials appear on a hosted wall, in an iframe embed for your site, or in a static HTML and JSON export, with schema.org review markup. One Node process, one SQLite file, photos and videos on disk, no third-party scripts anywhere.
 
-> **Early development.** Everything under "What works today" is built and covered by tests (74 of them), which call the server's request handler directly. praisewall has not yet been used by a person in a browser, recorded a video with a real browser's MediaRecorder, sent mail through a real SMTP server, or run from its Docker image. The Senja and Testimonial.to importers are tested against files built from those tools' descriptions of their exports, not against real exports. There are no screenshots yet. Try it with test data first and keep the dry runs on.
+> **Early development.** Everything under "What works today" is built and covered by tests (75 of them), which call the server's request handler directly. praisewall has not yet been used by a person in a browser, recorded a video with a real browser's MediaRecorder, sent mail through a real SMTP server, or run from its Docker image. The Senja and Testimonial.to importers are tested against files built from those tools' descriptions of their exports, not against real exports. There are no screenshots yet. Try it with test data first and keep the dry runs on.
 
 ## Why
 
@@ -46,7 +46,7 @@ With Docker, see [`compose.yaml`](compose.yaml): put the SMTP URL in a file, set
 
 ## Showing testimonials on your site
 
-**Hosted wall.** `https://praise.example.com/w/SLUG`, with `?layout=grid|carousel|single`, `?theme=auto|light|dark`, `?tag=…` and `?featured=true`.
+**Hosted wall.** `https://praise.example.com/w/SLUG`, with `?layout=grid|carousel|single`, `?theme=auto|light|dark`, `?tag=…` and `?featured=true`. The average rating at the top, and in the review markup of every wall, embed and export, counts every published testimonial with stars, whichever of them the wall shows.
 
 **Embed.** List your site under Settings ("Sites that may embed the wall"), then copy the code from "Collect and share":
 

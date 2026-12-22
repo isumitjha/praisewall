@@ -300,6 +300,48 @@ describe("schema.org", () => {
             }),
         ).not.toHaveProperty("aggregateRating");
     });
+
+    it("rates the product from every published testimonial, whatever the wall lists", async () => {
+        const { w, team } = await mixed();
+        const add = (name: string, extra: Record<string, unknown>) =>
+            w.call(team.editor, "createTestimonial", {
+                space: "acme",
+                name,
+                text: `${name} wrote this.`,
+                consentNote: "x",
+                ...extra,
+            });
+        const featured = await add("Featured", { rating: 5, approve: true, tags: "pricing" });
+        await w.call(team.editor, "updateTestimonial", {
+            testimonial: featured.testimonial.id,
+            featured: true,
+        });
+        await add("Low", { rating: 2, approve: true });
+        await add("Unrated", { approve: true });
+        await add("Waiting", { rating: 1 });
+        // Published with stars: Approved 4, Featured 5, Low 2. (4 + 5 + 2) / 3 = 3.67, so 3.7.
+        // The pending, rejected, withdrawn and unconsented ones (4, 4, 4, 4, 1) never count.
+        const product = { average: 3.7, count: 3 };
+        for (const q of [{}, { featured: "true" }, { tag: "pricing" }, { limit: "1" }]) {
+            const wall = (await w.app.api.call(ANON, "1.1.1.1", "getWall", { space: "acme", ...q }))
+                .data as Answer;
+            expect(wall.rating, JSON.stringify(q)).toEqual(product);
+        }
+        const d = await w.call(team.viewer, "exportSpace", { space: "acme", featured: "true" });
+        expect(d.testimonials.map((t: Answer) => t.name)).toEqual(["Featured"]);
+        expect(d.rating).toEqual(product);
+        expect(d.jsonLd.aggregateRating).toMatchObject({ ratingValue: 3.7, ratingCount: 3 });
+        expect(d.jsonLd.review).toHaveLength(1);
+        const page = (path: string) =>
+            w.app.web.handle(new Request(BASE + path), "1.1.1.1").then((r) => r.text());
+        expect(await page("/w/acme?featured=true&limit=1")).toContain("3.7 from 3 ratings");
+        const embed = await page("/embed/acme?tag=pricing&layout=single");
+        const ld = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(embed)?.[1];
+        expect(JSON.parse(ld as string).aggregateRating).toMatchObject({
+            ratingValue: 3.7,
+            ratingCount: 3,
+        });
+    });
 });
 
 describe("escaping", () => {

@@ -29,7 +29,10 @@ export interface WallData {
     rating: { average: number | null; count: number };
 }
 
-/** Published testimonials of a space, featured first, newest first. */
+/**
+ * Published testimonials of a space, featured first, newest first. The rating is the product's:
+ * every published testimonial with stars counts, whichever of them this wall lists.
+ */
 export function wallData(ctx: Ctx, s: SpaceRow, p: P): WallData {
     const rows = ctx.db.all<TestimonialRow>(
         `SELECT t.* FROM testimonials t WHERE t.space_id = $s AND ${PUBLISHED}
@@ -44,17 +47,17 @@ export function wallData(ctx: Ctx, s: SpaceRow, p: P): WallData {
             limit: (p.limit as number | undefined) ?? 50,
         },
     );
-    const testimonials = rows.map((t) => publicJson(ctx, t));
-    const rated = testimonials.filter((t) => t.rating !== null).map((t) => t.rating as number);
+    const rated = ctx.db.get<{ average: number | null; count: number }>(
+        `SELECT AVG(t.rating) AS average, COUNT(t.rating) AS count FROM testimonials t
+         WHERE t.space_id = $s AND ${PUBLISHED}`,
+        { s: s.id },
+    ) as { average: number | null; count: number };
     return {
         space: { slug: s.slug, name: s.name, accent: s.accent, logoUrl: logoUrl(ctx, s) },
-        testimonials,
+        testimonials: rows.map((t) => publicJson(ctx, t)),
         rating: {
-            average:
-                rated.length === 0
-                    ? null
-                    : Math.round((rated.reduce((a, b) => a + b, 0) / rated.length) * 10) / 10,
-            count: rated.length,
+            average: rated.average === null ? null : Math.round(rated.average * 10) / 10,
+            count: rated.count,
         },
     };
 }
