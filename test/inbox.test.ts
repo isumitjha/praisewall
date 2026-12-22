@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { diskPath } from "../src/core/files.ts";
+import { Db } from "../src/db.ts";
 import { type Answer, BASE, browser, jpeg, OPERATOR, webm, world } from "./helpers.ts";
 
 const GOOD = {
@@ -287,6 +288,129 @@ describe("the inbox", () => {
             testimonial: String(id),
         });
         expect(back.headers.get("location")).toBe("/");
+    });
+});
+
+describe("emails to the team", () => {
+    const HOUR = 60 * 60_000;
+    const told = (w: ReturnType<typeof world>) =>
+        w.outbox().filter((m) => m.subject === "New testimonial for Product acme");
+
+    it("tell owners and editors that a testimonial arrived, at most once an hour each", async () => {
+        const w = world();
+        const team = await w.space("acme");
+        const first = await submitted(w);
+        expect(told(w).map((m) => m.to)).toEqual([
+            "owner-acme@example.com",
+            "editor-acme@example.com",
+        ]);
+        const body = told(w)[0]?.body;
+        expect(body).toContain(`${BASE}/s/acme/t/${first}\n`);
+        expect(body).toContain("Testimonials waiting in the inbox: 1\n");
+        expect(body).toContain(`${BASE}/s/acme/members`);
+        for (const words of [GOOD.name, GOOD.company, GOOD.text]) expect(body).not.toContain(words);
+        // Within the hour, nothing more; nor for testimonials an editor adds.
+        await submitted(w);
+        await w.call(team.editor, "createTestimonial", {
+            space: "acme",
+            name: "By hand",
+            text: "Praise from an email.",
+        });
+        expect(told(w)).toHaveLength(2);
+        w.clock.t += HOUR;
+        await submitted(w);
+        expect(told(w)).toHaveLength(4);
+        expect(told(w)[2]?.body).toContain("Testimonials waiting in the inbox: 4\n");
+
+        const set = (who: Answer, on: boolean, status?: number) =>
+            w.call(who, "updateMembership", { space: "acme", inboxEmails: on }, status);
+        expect((await set(team.editor, false)).space.inboxEmails).toBe(false);
+        await set(team.viewer, true, 403);
+        await set(team.outsider, true, 404);
+        await set(OPERATOR, true, 401);
+        const mine = async (who: Answer) =>
+            (await w.call(who, "getSpace", { space: "acme" })).space.inboxEmails;
+        expect([await mine(team.owner), await mine(team.editor), await mine(team.viewer)]).toEqual([
+            true,
+            false,
+            false,
+        ]);
+        w.clock.t += HOUR;
+        await submitted(w);
+        expect(
+            told(w)
+                .slice(4)
+                .map((m) => m.to),
+        ).toEqual(["owner-acme@example.com"]);
+        await w.call(OPERATOR, "updateUser", { user: team.ids.owner, disabled: true });
+        w.clock.t += HOUR;
+        await submitted(w);
+        expect(told(w)).toHaveLength(5);
+        expect(
+            w.app.db.get("SELECT 1 FROM audit WHERE action = 'member.inbox_emails'"),
+        ).toBeDefined();
+    });
+
+    it("wait for the customer's confirmation, and go with the testimonial when it is deleted", async () => {
+        const w = world();
+        const team = await w.space("acme", { confirmEmail: true });
+        const id = await submitted(w, { email: "ben@example.com" });
+        expect(told(w)).toEqual([]);
+        const token = /token=([\w-]+)/.exec(w.outbox()[0]?.body ?? "")?.[1] as string;
+        const confirmed = await w.app.web.handle(
+            new Request(`${BASE}/confirm`, {
+                method: "POST",
+                body: `token=${token}`,
+                headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE },
+            }),
+            "198.51.100.1",
+        );
+        expect(confirmed.status).toBe(200);
+        expect(told(w).map((m) => m.to)).toEqual([
+            "owner-acme@example.com",
+            "editor-acme@example.com",
+        ]);
+        await w.call(team.editor, "deleteTestimonial", { testimonial: id });
+        expect(w.outbox()).toEqual([]);
+    });
+
+    it("can be turned off on the members page, by owners and editors", async () => {
+        const w = world();
+        const team = await w.space("acme");
+        const editor = browser(w, team.ids.editor);
+        const label = /value="true" checked> Email me when a testimonial arrives/;
+        expect(await editor.get("/s/acme/members").then((r) => r.text())).toMatch(label);
+        const off = await editor.post("/do", {
+            _op: "updateMembership",
+            _back: "/s/acme/members",
+            space: "acme",
+            inboxEmails: "false",
+        });
+        expect(off.headers.get("location")).toBe("/s/acme/members");
+        const page = await editor.get("/s/acme/members").then((r) => r.text());
+        expect(page).toContain("Email me when a testimonial arrives");
+        expect(page).not.toMatch(label);
+        expect(
+            w.app.db.get("SELECT inbox_emails FROM members WHERE user_id = $u", {
+                u: team.ids.editor,
+            }),
+        ).toEqual({ inbox_emails: 0 });
+        const viewer = await browser(w, team.ids.viewer).get("/s/acme/members");
+        expect(await viewer.text()).not.toContain("Email me when a testimonial arrives");
+    });
+
+    it("are on for the members of a database made before they existed", async () => {
+        const w = world();
+        await w.space("acme");
+        w.app.db.sql.exec("ALTER TABLE members DROP COLUMN inbox_emails");
+        w.app.db.close();
+        const db = new Db(join(w.dir, "praisewall.db"));
+        expect(db.all("SELECT role, inbox_emails FROM members ORDER BY user_id")).toEqual([
+            { role: "owner", inbox_emails: 1 },
+            { role: "editor", inbox_emails: 1 },
+            { role: "viewer", inbox_emails: 1 },
+        ]);
+        db.close();
     });
 });
 

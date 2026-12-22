@@ -293,6 +293,7 @@ describe("MCP server", () => {
             "upload_media",
             "create_api_token",
             "set_member",
+            "update_membership",
             "create_user",
             "list_users",
             "get_collection_form",

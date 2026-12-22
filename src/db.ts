@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS members (
     space_id INTEGER NOT NULL REFERENCES spaces (id) ON DELETE CASCADE,
     user_id INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
     role TEXT NOT NULL CHECK (role IN ('owner', 'editor', 'viewer')),
+    -- Owners and editors get an email when a testimonial reaches the inbox, unless they turn it off.
+    inbox_emails INTEGER NOT NULL DEFAULT 1,
     created_at INTEGER NOT NULL,
     PRIMARY KEY (space_id, user_id)
 );
@@ -207,6 +209,10 @@ export class Db {
             this.sql.exec("PRAGMA journal_mode = WAL;");
         }
         this.sql.exec(SCHEMA);
+        // Databases made by 0.1.0 (and backups of them) get the columns added since.
+        const members = this.all<{ name: string }>("SELECT name FROM pragma_table_info('members')");
+        if (!members.some((c) => c.name === "inbox_emails"))
+            this.sql.exec("ALTER TABLE members ADD COLUMN inbox_emails INTEGER NOT NULL DEFAULT 1");
         const app = this.get<{ value: string }>("SELECT value FROM meta WHERE key = 'app'");
         if (app === undefined) {
             this.run("INSERT INTO meta (key, value) VALUES ('app', $app), ('schema', '1')", {

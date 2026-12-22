@@ -265,6 +265,25 @@ export const OPERATIONS = [
         "Removed",
         { secret: true, sessionOnly: true },
     ),
+    op(
+        "updateMembership",
+        "PATCH",
+        "/api/spaces/{space}/membership",
+        "Turn your own emails about new testimonials in a space on or off (owners and editors)",
+        "user",
+        [
+            SPACE,
+            b(
+                "inboxEmails",
+                "boolean",
+                "Email me when a testimonial reaches the inbox, at most one an hour",
+                req,
+            ),
+        ],
+        "SpaceResult",
+        // Whether a person is told about new testimonials is theirs to decide, not an agent's.
+        { people: true },
+    ),
 
     // Testimonials: the inbox
     op(
