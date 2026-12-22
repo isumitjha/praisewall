@@ -258,7 +258,11 @@ describe("the collection page", () => {
         expect(await purgeUnconfirmed(w.app.ctx)).toBe(1);
         expect(rows(w).map((r) => r.status)).toEqual(["pending"]);
         expect(storedFiles(w)).toEqual([]);
-        expect(w.outbox().map((m) => m.to)).toEqual(["ana@example.com"]);
+        expect(w.outbox().map((m) => m.to)).toEqual([
+            "ana@example.com",
+            "owner-acme@example.com",
+            "editor-acme@example.com",
+        ]);
     });
 
     it("takes the same submission through the JSON API as multipart, and refuses JSON", async () => {

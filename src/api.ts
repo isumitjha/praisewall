@@ -55,6 +55,7 @@ const HANDLERS: Record<Exclude<OpName, Special>, Handler> = {
     listMembers: spaces.listMembers,
     setMember: spaces.setMember,
     removeMember: spaces.removeMember,
+    updateMembership: spaces.updateMembership,
     listTestimonials: testimonials.listTestimonials,
     getTestimonial: testimonials.getTestimonial,
     createTestimonial: testimonials.createTestimonial,

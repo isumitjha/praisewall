@@ -10,6 +10,7 @@ import {
     line,
     type P,
     type Role,
+    requireUser,
     roleIn,
     type SpaceRow,
     space,
@@ -111,6 +112,11 @@ export function spaceJson(ctx: Ctx, v: Viewer, s: SpaceRow) {
         publicWall: s.public_wall === 1,
         embedOrigins: embedOrigins(s),
         role: roleIn(ctx, v, s.id),
+        inboxEmails:
+            ctx.db.get(
+                "SELECT 1 FROM members WHERE space_id = $s AND user_id = $u AND role != 'viewer' AND inbox_emails = 1",
+                { s: s.id, u: v.user?.id ?? 0 },
+            ) !== undefined,
         counts,
         links: {
             collect: `${ctx.baseUrl}/c/${s.slug}`,
@@ -301,6 +307,19 @@ export function setMember(ctx: Ctx, v: Viewer, p: P) {
     );
     audit(ctx, actor(v), "member.set", s.id, { user: user.id, role });
     return { ...listMembers(ctx, v, p), invited };
+}
+
+/** The caller's own settings in a space: whether they get an email when a testimonial arrives. */
+export function updateMembership(ctx: Ctx, v: Viewer, p: P) {
+    const user = requireUser(v);
+    const s = space(ctx, v, p.space, "editor");
+    ctx.db.run("UPDATE members SET inbox_emails = $on WHERE space_id = $s AND user_id = $u", {
+        on: p.inboxEmails === true ? 1 : 0,
+        s: s.id,
+        u: user,
+    });
+    audit(ctx, actor(v), "member.inbox_emails", s.id, { on: p.inboxEmails === true });
+    return { space: spaceJson(ctx, v, s) };
 }
 
 function lastOwnerCheck(ctx: Ctx, spaceId: number) {

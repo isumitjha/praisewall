@@ -20,6 +20,8 @@ export const LIMITS = {
     submitIp: [5, HOUR],
     submitSpace: [200, HOUR],
     confirmEmail: [3, 24 * HOUR],
+    // Emails telling an owner or editor that a testimonial arrived, per person and space.
+    inboxEmail: [1, HOUR],
     // Opening confirmation and permission links.
     linkUseIp: [30, 10 * MINUTE],
     // Public collection forms, walls, embeds and their files. Players ask for many byte ranges

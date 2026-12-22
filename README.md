@@ -6,7 +6,7 @@
 
 praisewall gives each of your products a collection page where customers rate it, write a few words or record a short video in the browser, and agree to be published. You approve what comes in, and approved testimonials appear on a hosted wall, in an iframe embed for your site, or in a static HTML and JSON export, with schema.org review markup. One Node process, one SQLite file, photos and videos on disk, no third-party scripts anywhere.
 
-> **Early development.** Everything under "What works today" is built and covered by tests (75 of them), which call the server's request handler directly. praisewall has not yet been used by a person in a browser, recorded a video with a real browser's MediaRecorder, sent mail through a real SMTP server, or run from its Docker image. The Senja and Testimonial.to importers are tested against files built from those tools' descriptions of their exports, not against real exports. There are no screenshots yet. Try it with test data first and keep the dry runs on.
+> **Early development.** Everything under "What works today" is built and covered by tests (79 of them), which call the server's request handler directly. praisewall has not yet been used by a person in a browser, recorded a video with a real browser's MediaRecorder, sent mail through a real SMTP server, or run from its Docker image. The Senja and Testimonial.to importers are tested against files built from those tools' descriptions of their exports, not against real exports. There are no screenshots yet. Try it with test data first and keep the dry runs on.
 
 ## Why
 
@@ -20,7 +20,7 @@ Hosted testimonial tools charge $25 to $95 a month, and some charge per product 
 - **Consent you can show.** The customer ticks a box; the exact words they agreed to are stored with the time. Nothing is shown publicly without permission.
 - **Spam protection.** A honeypot field, signed form tokens that work once and can't be used within 3 seconds or after a day, rate limits per address and per space, and optional email confirmation before a submission reaches the inbox. Unconfirmed submissions are deleted after 7 days.
 - **Safe uploads.** Files are identified by their bytes, not their name or the browser's claim. Only JPEG, PNG and WebP photos and WebM, MP4 and QuickTime videos are accepted; never SVG or HTML. Photos with web page markup anywhere in them, and videos with it at their start (polyglots), are refused. Photos lose their location and other camera data (JPEGs keep only which way up they are), and MP4 and QuickTime videos lose their metadata boxes at every level, location included. Videos whose structure doesn't parse are refused.
-- **The inbox.** Approve, reject, feature, tag, and edit the text walls show while the customer's original words are kept beside it. Record how you got permission, or email the customer a link to read the testimonial exactly as it would appear and say yes or no.
+- **The inbox.** Approve, reject, feature, tag, and edit the text walls show while the customer's original words are kept beside it. Record how you got permission, or email the customer a link to read the testimonial exactly as it would appear and say yes or no. Owners and editors get an email when a testimonial arrives, at most one an hour for each space, with a link to it and nothing the customer wrote; each can turn it off on the space's Members page.
 - **Deletion that deletes.** A testimonial goes with its photo and video files, tags, links and unsent emails, and its text is overwritten in the database file. A restore from an older backup deletes it again.
 - **Walls and embeds.** A hosted wall page per space, and an iframe embed with a strict content security policy that sizes itself through `postMessage`, with origin checks on both sides. Grid, carousel and single layouts; light, dark or automatic colours.
 - **Static export.** The approved testimonials as JSON, and as a fragment of HTML with its own styles and schema.org `Product` and `Review` markup (JSON-LD), for static sites and search engines. No script in it.
@@ -40,7 +40,7 @@ node dist/bin.js create-user --email you@example.com --admin true --yes   # prin
 node dist/bin.js serve
 ```
 
-Add the TOTP secret to your authenticator app, sign in at <http://localhost:8080>, create a space, and open its collection page from "Collect and share". Sign-in links, confirmations and permission requests are printed to the server's log until you set `PRAISEWALL_SMTP_URL`.
+Add the TOTP secret to your authenticator app, sign in at <http://localhost:8080>, create a space, and open its collection page from "Collect and share". Sign-in links, confirmations, permission requests and news of testimonials arriving are printed to the server's log until you set `PRAISEWALL_SMTP_URL`.
 
 With Docker, see [`compose.yaml`](compose.yaml): put the SMTP URL in a file, set the address, `docker compose up -d`, and put a reverse proxy that serves HTTPS in front of port 8080. Browsers only allow camera recording on HTTPS pages (and on localhost).
 

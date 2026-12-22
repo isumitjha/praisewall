@@ -373,7 +373,8 @@ describe("escaping", () => {
         await w.call(team.editor, "approveTestimonial", { testimonial: id });
         await w.call(team.editor, "requestPermission", { testimonial: id });
         const editor = browser(w, team.ids.editor);
-        const token = /token=([\w-]+)/.exec(w.outbox()[0]?.body ?? "")?.[1];
+        const asked = w.outbox().find((m) => m.to === "x@example.com");
+        const token = /token=([\w-]+)/.exec(asked?.body ?? "")?.[1];
         const pages = {
             inbox: await editor.get("/s/acme?status=all").then((r) => r.text()),
             detail: await editor.get(`/s/acme/t/${id}`).then((r) => r.text()),

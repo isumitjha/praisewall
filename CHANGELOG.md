@@ -4,6 +4,10 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 
 ## [Unreleased]
 
+### Added
+
+- Owners and editors get an email when a testimonial reaches the inbox, from the collection page or once its sender confirms their address: at most one an hour for each person and space, with a link to the testimonial and how many are waiting, and nothing the customer wrote. Each can turn it off on the space's Members page or with `updateMembership`. It starts on for every owner and editor, in existing spaces too.
+
 ### Fixed
 
 - A wall's average rating, and the `aggregateRating` in its schema.org markup, count every published testimonial with stars in the space. They counted only the testimonials the wall listed, so a wall of featured or tagged testimonials, or one with a `limit`, showed a different average for the same product.

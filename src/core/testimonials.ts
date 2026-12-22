@@ -327,6 +327,7 @@ export async function finishSubmission(ctx: Ctx, s: SpaceRow, p: P, files: Submi
                     id,
                 );
             }
+            if (s.confirm_email !== 1) tellTeam(ctx, s, id);
             audit(ctx, "public", "testimonial.submit", id, {
                 space: s.id,
                 photo: photo !== null,
@@ -342,6 +343,40 @@ export async function finishSubmission(ctx: Ctx, s: SpaceRow, p: P, files: Submi
 }
 
 const unlinkQuietly = (path: string) => unlink(path).catch(() => {});
+
+/**
+ * Emails the space's owners and editors that a testimonial reached the inbox: at most one an hour
+ * each, and not to those who turned these emails off. Nothing a customer wrote goes in it.
+ */
+function tellTeam(ctx: Ctx, s: SpaceRow, testimonialId: number) {
+    const waiting = (
+        ctx.db.get<{ n: number }>(
+            "SELECT COUNT(*) AS n FROM testimonials WHERE space_id = $s AND status = 'pending'",
+            { s: s.id },
+        ) as { n: number }
+    ).n;
+    const team = ctx.db.all<{ id: number; email: string }>(
+        `SELECT u.id, u.email FROM members m JOIN users u ON u.id = m.user_id
+         WHERE m.space_id = $s AND m.role IN ('owner', 'editor') AND m.inbox_emails = 1 AND u.disabled = 0
+         ORDER BY u.id`,
+        { s: s.id },
+    );
+    const inbox = `${ctx.baseUrl}/s/${s.slug}`;
+    for (const u of team) {
+        const key = `${s.id}\u0000${u.id}`;
+        if (ctx.limiter.spent("inboxEmail", key)) continue;
+        ctx.limiter.hit("inboxEmail", key);
+        enqueue(
+            ctx,
+            {
+                to: u.email,
+                subject: `New testimonial for ${s.name}`,
+                text: `A new testimonial for ${s.name} is waiting for review:\n${inbox}/t/${testimonialId}\n\nTestimonials waiting in the inbox: ${waiting}\n${inbox}\n\nYou get at most one of these emails an hour for each space. To stop them, untick "Email me when a testimonial arrives" on the space's Members page:\n${inbox}/members\n`,
+            },
+            testimonialId,
+        );
+    }
+}
 
 // --- links sent to customers ------------------------------------------------------------------
 
@@ -406,7 +441,10 @@ function useCustomerLink(
 export function confirmSubmission(ctx: Ctx, ip: string, token: string) {
     return ctx.db.tx(() => {
         const t = useCustomerLink(ctx, ip, token, "confirm");
-        if (t.status === "unconfirmed")
+        const s = ctx.db.get<SpaceRow>("SELECT * FROM spaces WHERE id = $id", {
+            id: t.space_id,
+        }) as SpaceRow;
+        if (t.status === "unconfirmed") {
             ctx.db.run(
                 "UPDATE testimonials SET status = 'pending', updated_at = $now WHERE id = $id",
                 {
@@ -414,10 +452,10 @@ export function confirmSubmission(ctx: Ctx, ip: string, token: string) {
                     now: ctx.now(),
                 },
             );
+            tellTeam(ctx, s, t.id);
+        }
         audit(ctx, "public", "testimonial.confirm", t.id);
-        return ctx.db.get<SpaceRow>("SELECT * FROM spaces WHERE id = $id", {
-            id: t.space_id,
-        }) as SpaceRow;
+        return s;
     });
 }
 

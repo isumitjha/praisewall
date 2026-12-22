@@ -96,6 +96,10 @@ const SPACE = obj({
     publicWall: bool,
     embedOrigins: arr(str),
     role: str,
+    inboxEmails: {
+        ...bool,
+        description: "Whether you get an email when a testimonial reaches the inbox",
+    },
     counts: obj({ unconfirmed: int, pending: int, approved: int, rejected: int }),
     links: obj({ collect: str, wall: str, embed: str, inbox: str }),
     createdAt: time,
