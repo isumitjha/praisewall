@@ -2,7 +2,7 @@ import { createReadStream, lstatSync } from "node:fs";
 import { Readable } from "node:stream";
 import { type Api, asError, type CallResult } from "./api.ts";
 import { localPath, newSecret } from "./auth.ts";
-import type { P, Principal, SpaceRow } from "./core/context.ts";
+import { type P, type Principal, type SpaceRow, spaceBySlug } from "./core/context.ts";
 import { discard, diskPath, type FileRow, maxBytes, reserveRoom, writeTemp } from "./core/files.ts";
 import { consentWording, embedOrigins, logoUrl } from "./core/spaces.ts";
 import {
@@ -273,6 +273,8 @@ export class Web {
             (third === undefined || (third === "thanks" && fourth === undefined))
         )
             return this.collect(v, method, second, third === "thanks");
+        if (first === "c" && second && third === "withdraw" && fourth === undefined)
+            return this.withdraw(v, method, second);
         if ((first === "confirm" || first === "permission") && second === undefined)
             return this.customerLink(v, method, first);
         if ((first === "w" || first === "embed") && second && third === undefined) {
@@ -631,6 +633,46 @@ export class Web {
         return page(
             r.status,
             pages.collectPage(this.ctx.settings.name, await form(), kept, errorOf(r)),
+        );
+    }
+
+    /** A customer asks for links to the testimonials they sent from an address. */
+    private async withdraw(v: Visit, method: string, slug: string): Promise<Response> {
+        v.headers["content-security-policy"] =
+            `${BASE_CSP}; form-action 'self'; frame-ancestors 'none'`;
+        this.ctx.limiter.take("publicIp", ipKey(v.ip));
+        const row = spaceBySlug(this.ctx, slug);
+        if (row === undefined) throw new ApiError(404, "no such page");
+        const s = { slug: row.slug, name: row.name, logoUrl: logoUrl(this.ctx, row) };
+        const name = this.ctx.settings.name;
+        if (method === "GET") return page(200, pages.withdrawPage(name, s, {}));
+        if (method !== "POST") return notAllowed("GET, POST");
+        if (!this.sameOrigin(v))
+            return page(
+                403,
+                pages.messagePage(
+                    this.chrome(v),
+                    "Form expired",
+                    "Send the form from its own page.",
+                    `/c/${slug}/withdraw`,
+                ),
+            );
+        const address = (await this.form(v))?.get("email") ?? "";
+        const r = await this.api.call(
+            { kind: "anonymous" },
+            v.ip,
+            "requestPermissionLinks",
+            { space: slug, email: address },
+            true,
+        );
+        if (r.status >= 400)
+            return page(
+                r.status,
+                pages.withdrawPage(name, s, { email: address, error: errorOf(r) }),
+            );
+        return page(
+            200,
+            pages.withdrawPage(name, s, { sent: (r.data as { message: string }).message }),
         );
     }
 

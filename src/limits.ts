@@ -22,6 +22,9 @@ export const LIMITS = {
     confirmEmail: [3, 24 * HOUR],
     // Emails telling an owner or editor that a testimonial arrived, per person and space.
     inboxEmail: [1, HOUR],
+    // Customers asking for links to their own testimonials, per address and per email address.
+    customerLinksIp: [10, HOUR],
+    customerLinksEmail: [3, 24 * HOUR],
     // Opening confirmation and permission links.
     linkUseIp: [30, 10 * MINUTE],
     // Public collection forms, walls, embeds and their files. Players ask for many byte ranges

@@ -286,6 +286,124 @@ describe("the collection page", () => {
     });
 });
 
+describe("customers taking their permission back", () => {
+    const ask = (w: ReturnType<typeof world>, address: string, origin = BASE) =>
+        w.app.web.handle(
+            new Request(`${BASE}/c/acme/withdraw`, {
+                method: "POST",
+                body: new URLSearchParams({ email: address }).toString(),
+                headers: { "content-type": "application/x-www-form-urlencoded", origin },
+            }),
+            "198.51.100.1",
+        );
+    const linksTo = (w: ReturnType<typeof world>, address: string) =>
+        w
+            .outbox()
+            .filter((m) => m.to === address && m.subject === "Your testimonial for Product acme");
+    const answer = (w: ReturnType<typeof world>, token: string, yes: boolean) =>
+        w.app.web.handle(
+            new Request(`${BASE}/permission`, {
+                method: "POST",
+                body: `token=${token}&answer=${yes ? "yes" : "no"}`,
+                headers: { "content-type": "application/x-www-form-urlencoded", origin: BASE },
+            }),
+            "198.51.100.1",
+        );
+
+    it("emails a link to each testimonial sent from an address, where the customer can say no", async () => {
+        const w = world();
+        const team = await w.space("acme");
+        await w.submit("acme", { ...GOOD, email: "ana@example.com" });
+        const published = rows(w)[0].id;
+        await w.call(team.editor, "approveTestimonial", { testimonial: published });
+        const byHand = (
+            await w.call(team.editor, "createTestimonial", {
+                space: "acme",
+                name: "Ana Lima",
+                text: "Said on a call that it saves her a day a week.",
+                email: "ana@example.com",
+            })
+        ).testimonial.id;
+        await w.submit("acme", { ...GOOD, email: "bo@example.com" }, {}, { ip: "198.51.100.7" });
+        for (const path of ["/c/acme", "/c/acme/thanks"]) {
+            const page = await w.app.web.handle(new Request(BASE + path), "198.51.100.1");
+            expect(await page.text(), path).toContain('href="/c/acme/withdraw"');
+        }
+        const form = await w.app.web.handle(new Request(`${BASE}/c/acme/withdraw`), "198.51.100.1");
+        expect(await form.text()).toContain('<form method="post" action="/c/acme/withdraw">');
+
+        const known = await ask(w, " Ana@Example.com ");
+        const unknown = await ask(w, "nobody@example.com");
+        expect([known.status, unknown.status]).toEqual([200, 200]);
+        // The same page whether or not the address sent anything.
+        const sent = await known.text();
+        expect(sent).toContain("If that address sent testimonials to Product acme");
+        expect(await unknown.text()).toBe(sent);
+        expect(linksTo(w, "nobody@example.com")).toEqual([]);
+        expect(linksTo(w, "bo@example.com")).toEqual([]);
+        const tokens = linksTo(w, "ana@example.com").map(
+            (m) => /permission\?token=([\w-]+)/.exec(m.body)?.[1] as string,
+        );
+        expect(tokens).toHaveLength(2);
+        expect(
+            w.app.db.get("SELECT subject FROM audit WHERE action = 'testimonial.links_requested'"),
+        ).toEqual({ subject: `${published},${byHand}` });
+
+        // The link shows the testimonial as it appears; only the button press answers.
+        const shown = await w.app.web.handle(
+            new Request(`${BASE}/permission?token=${tokens[0]}`),
+            "198.51.100.1",
+        );
+        const preview = await shown.text();
+        expect(preview).toContain(GOOD.text);
+        expect(preview).toContain("No, please don't");
+        expect((await answer(w, tokens[0] as string, false)).status).toBe(200);
+        expect(rows(w)[0]).toMatchObject({ status: "rejected", consent: "withdrawn" });
+        expect((await w.call(ANON, "getWall", { space: "acme" })).testimonials).toEqual([]);
+        await w.call(team.editor, "approveTestimonial", { testimonial: published }, 409);
+        // The one added by hand had no permission; the customer can give it.
+        expect((await answer(w, tokens[1] as string, true)).status).toBe(200);
+        expect(rows(w)[1]).toMatchObject({ status: "pending", consent: "given" });
+        // A withdrawn testimonial gets no new link.
+        await ask(w, "ana@example.com");
+        expect(linksTo(w, "ana@example.com")).toHaveLength(3);
+        expect(linksTo(w, "ana@example.com")[2]?.body).toContain("permission?token=");
+        expect(
+            w.app.db.all("SELECT subject FROM audit WHERE action = 'testimonial.links_requested'"),
+        ).toEqual([{ subject: `${published},${byHand}` }, { subject: String(byHand) }]);
+    });
+
+    it("refuses other sites and bad addresses, skips unconfirmed testimonials, and is rate limited", async () => {
+        const w = world();
+        await w.space("acme", { confirmEmail: true });
+        await w.submit("acme", { ...GOOD, email: "ana@example.com" });
+        expect((await ask(w, "ana@example.com", "https://evil.example")).status).toBe(403);
+        const bad = await ask(w, "not-an-address");
+        expect(bad.status).toBe(400);
+        expect(await bad.text()).toContain("email is not a valid address");
+        expect((await ask(w, "ana@example.com")).status).toBe(200);
+        expect(linksTo(w, "ana@example.com")).toEqual([]);
+        expect(
+            await w.call(ANON, "requestPermissionLinks", {
+                space: "acme",
+                email: "ana@example.com",
+            }),
+        ).toMatchObject({ sent: true });
+        await w.call(
+            ANON,
+            "requestPermissionLinks",
+            { space: "nope", email: "a@example.com" },
+            404,
+        );
+        // Three a day for one address, ten an hour from one network address.
+        expect((await ask(w, "ana@example.com")).status).toBe(200);
+        expect((await ask(w, "ana@example.com")).status).toBe(429);
+        const statuses: number[] = [];
+        for (let i = 0; i < 8; i++) statuses.push((await ask(w, `p${i}@example.com`)).status);
+        expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 429, 429]);
+    });
+});
+
 describe("uploads", () => {
     it("accepts JPEG, PNG and WebP photos and WebM, MP4 and QuickTime videos, by their bytes", async () => {
         const w = world();

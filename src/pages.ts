@@ -631,8 +631,34 @@ export function collectPage(
           ${s.collectPhoto ? html`<label for="photo">Your photo <span class="muted small">(optional; JPEG, PNG or WebP up to ${mb(limits.photoBytes)} MB)</span></label><input id="photo" type="file" name="photo" accept="image/jpeg,image/png,image/webp">` : ""}
           <label class="check gap"><input type="checkbox" name="consent" value="true" required> <span>${form.consentText}</span></label>
           <button type="submit">Send</button>
-        </form>`,
+        </form>
+        ${changedMind(s)}`,
         s.collectVideo ? "collect.js" : undefined,
+    );
+}
+
+const changedMind = (s: J) =>
+    html`<p class="small muted gap">Sent a testimonial before and changed your mind? <a href="/c/${s.slug}/withdraw">Take it back</a>.</p>`;
+
+/** Where a customer asks for a link to each testimonial they sent, to say no (or yes). */
+export function withdrawPage(
+    siteName: string,
+    s: J,
+    o: { sent?: string; email?: string; error?: string },
+): string {
+    return publicPage(
+        "Changed your mind?",
+        siteName,
+        s,
+        html`<div class="card gap stack"><h1>Changed your mind?</h1>
+        ${
+            o.sent !== undefined
+                ? html`<p class="notice">${o.sent} Each link works for 30 days.</p>`
+                : html`<p>Enter the email address you gave with your testimonial for ${s.name}. We email you a link to each testimonial sent from it, where you can read it as it appears and say whether ${s.name} may show it. If you say no, it comes off ${s.name}'s website at once.</p>
+        <p class="small muted">Testimonials sent without an email address can't be found this way; ask ${s.name} instead.</p>
+        ${o.error ? html`<p class="error" role="alert">${o.error}</p>` : ""}
+        <form method="post" action="/c/${s.slug}/withdraw"><label for="email">Email</label><input id="email" type="email" name="email" required maxlength="254" autocomplete="email" value="${o.email ?? ""}"><button type="submit">Email me the links</button></form>`
+        }</div>`,
     );
 }
 
@@ -641,7 +667,8 @@ export function thanksPage(siteName: string, s: J, confirm: boolean): string {
         "Thank you",
         siteName,
         s,
-        html`<div class="card gap"><h1>Thank you</h1><p class="pre">${s.thanks}</p>${confirm ? html`<p class="notice">We sent you an email: open the link in it to confirm it's you. Until then, nobody sees your testimonial.</p>` : ""}</div>`,
+        html`<div class="card gap"><h1>Thank you</h1><p class="pre">${s.thanks}</p>${confirm ? html`<p class="notice">We sent you an email: open the link in it to confirm it's you. Until then, nobody sees your testimonial.</p>` : ""}</div>
+        ${changedMind(s)}`,
     );
 }
 

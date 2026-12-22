@@ -6,7 +6,7 @@
 
 praisewall gives each of your products a collection page where customers rate it, write a few words or record a short video in the browser, and agree to be published. You approve what comes in, and approved testimonials appear on a hosted wall, in an iframe embed for your site, or in a static HTML and JSON export, with schema.org review markup. One Node process, one SQLite file, photos and videos on disk, no third-party scripts anywhere.
 
-> **Early development.** Everything under "What works today" is built and covered by tests (79 of them), which call the server's request handler directly. praisewall has not yet been used by a person in a browser, recorded a video with a real browser's MediaRecorder, sent mail through a real SMTP server, or run from its Docker image. The Senja and Testimonial.to importers are tested against files built from those tools' descriptions of their exports, not against real exports. There are no screenshots yet. Try it with test data first and keep the dry runs on.
+> **Early development.** Everything under "What works today" is built and covered by tests (81 of them), which call the server's request handler directly. praisewall has not yet been used by a person in a browser, recorded a video with a real browser's MediaRecorder, sent mail through a real SMTP server, or run from its Docker image. The Senja and Testimonial.to importers are tested against files built from those tools' descriptions of their exports, not against real exports. There are no screenshots yet. Try it with test data first and keep the dry runs on.
 
 ## Why
 
@@ -17,7 +17,7 @@ Hosted testimonial tools charge $25 to $95 a month, and some charge per product 
 - **Spaces.** One per product, each with its own collection page, inbox, wall and embeds. Members have roles: viewers read the inbox, editors approve, edit, import and delete, owners change settings and members.
 - **A collection page with your branding.** Name, logo, accent colour, heading, your questions and a thank-you message. Customers give a star rating, name, job title, company, an optional photo, and words or a video.
 - **Video in the browser.** A short video recorded with the browser's own MediaRecorder (no third-party script, no plugin) or uploaded as WebM, MP4 or QuickTime, within a size limit and a length limit read from the file itself.
-- **Consent you can show.** The customer ticks a box; the exact words they agreed to are stored with the time. Nothing is shown publicly without permission.
+- **Consent you can show.** The customer ticks a box; the exact words they agreed to are stored with the time. Nothing is shown publicly without permission, and customers who gave an email address can take it back themselves.
 - **Spam protection.** A honeypot field, signed form tokens that work once and can't be used within 3 seconds or after a day, rate limits per address and per space, and optional email confirmation before a submission reaches the inbox. Unconfirmed submissions are deleted after 7 days.
 - **Safe uploads.** Files are identified by their bytes, not their name or the browser's claim. Only JPEG, PNG and WebP photos and WebM, MP4 and QuickTime videos are accepted; never SVG or HTML. Photos with web page markup anywhere in them, and videos with it at their start (polyglots), are refused. Photos lose their location and other camera data (JPEGs keep only which way up they are), and MP4 and QuickTime videos lose their metadata boxes at every level, location included. Videos whose structure doesn't parse are refused.
 - **The inbox.** Approve, reject, feature, tag, and edit the text walls show while the customer's original words are kept beside it. Record how you got permission, or email the customer a link to read the testimonial exactly as it would appear and say yes or no. Owners and editors get an email when a testimonial arrives, at most one an hour for each space, with a link to it and nothing the customer wrote; each can turn it off on the space's Members page.
@@ -114,7 +114,7 @@ Photos and videos in the export are links to the old tool's storage and are not 
 | Collection page with branding, rating, photo | Yes |
 | Video recorded in the browser or uploaded | Yes, up to a length you set; no transcoding, so very old browsers may not play every format |
 | Approval inbox, tags, featured | Yes |
-| Consent record and asking for permission again | Yes |
+| Consent record and asking for permission again | Yes, and customers can take it back themselves |
 | Wall page, iframe embed, carousel | Yes |
 | Static HTML/JSON export with schema.org markup | Yes |
 | Import from Senja and Testimonial.to | CSV exports; photos and videos not downloaded |
@@ -160,6 +160,7 @@ Testimonials are personal data: a name, a face, a voice, an employer. praisewall
 - **Consent is recorded, not assumed.** Every form submission stores the exact consent wording the customer ticked and when. Testimonials added by hand or imported have no permission until an editor records how it was given (a note kept with the testimonial and in the audit log) or the customer says yes through an emailed link.
 - **Edits are visible.** The customer's original words are kept next to any edited version. If you change the meaning, ask again: the permission email shows the testimonial exactly as it would appear.
 - **Withdrawal works at once.** A customer who says no is taken off every wall, embed and export, and editors can't approve it again or record permission for it. Delete it if they ask you to.
+- **Customers can say no without being asked.** "Changed your mind?" under the collection form and on its thank-you page (`/c/SLUG/withdraw`) takes an email address and sends it a link to each testimonial in that space sent from it: the same link a permission request sends, to read the testimonial as it appears and answer yes or no. The page answers the same whether or not the address sent any, and testimonials sent without an address can't be found this way.
 - **Collect less.** Email addresses are optional unless you confirm them, and never shown. Photos lose their location and other camera data before they are stored, and MP4 and QuickTime videos their metadata boxes. WebM videos (what most browsers record) keep their tags; browsers don't write a location into them.
 - **Deletion.** Deleting a testimonial removes its row, files, tags, links and unsent emails; the audit log keeps only IDs and counts, never what a customer wrote, and no customer IP addresses. Backups made before the deletion still hold it; `praisewall restore` deletes it again (from `erasures.jsonl` in the data directory, which holds only IDs and times), but expire old backups too.
 
@@ -172,7 +173,7 @@ Testimonials are personal data: a name, a face, a voice, an employer. praisewall
 - **No third-party code.** Every page loads only this server's own stylesheet and scripts under a content security policy that allows nothing else.
 - **Sign-in.** Passwords (scrypt) with a one-time TOTP code, each code usable once; or single-use email links that expire in 30 minutes and stop working once the account has a password. Sessions, API tokens and customer links are stored only as hashes. An API token can't create or change accounts, members, passwords, authenticators or tokens (those need a person signed in to the app, or the CLI on the server), so a leaked one gives no access that outlives revoking it. Every form carries a CSRF token, cross-site requests are refused (the public submission API too, and each showing of a collection form sends one submission), and cookies are `__Host-`, Secure, HttpOnly and SameSite=Lax.
 - **Tools reach only their own endpoint.** The CLI and the MCP server refuse arguments an operation doesn't have and path values a URL would resolve or split (empty, `.`, `..`, or anything with `/`, `\` or `%`), and the CLI checks the URL it built before sending it.
-- **Rate limits** on submissions (per address and per space), confirmation emails (per address), sign-in, sign-in emails, customer links, uploads, public pages and the API.
+- **Rate limits** on submissions (per address and per space), confirmation emails (per address), links customers ask for (per address and per email address), sign-in, sign-in emails, customer links, uploads, public pages and the API.
 
 Report vulnerabilities as [SECURITY.md](SECURITY.md) describes.
 

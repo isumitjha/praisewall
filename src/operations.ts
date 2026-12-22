@@ -143,6 +143,18 @@ export const OPERATIONS = [
         [SPACE, ...WALL_FILTERS],
         "Wall",
     ),
+    op(
+        "requestPermissionLinks",
+        "POST",
+        "/api/spaces/{space}/permission-links",
+        "Email a customer a link to each testimonial they sent from an address, to say whether it may be shown; the answer is the same whether there are any",
+        "public",
+        [
+            SPACE,
+            b("email", "string", "The address given with the testimonials", { ...req, max: 254 }),
+        ],
+        "Sent",
+    ),
 
     // Spaces and members
     op(

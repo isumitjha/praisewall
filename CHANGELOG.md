@@ -7,6 +7,7 @@ Notable changes to this project. The format follows [Keep a Changelog](https://k
 ### Added
 
 - Owners and editors get an email when a testimonial reaches the inbox, from the collection page or once its sender confirms their address: at most one an hour for each person and space, with a link to the testimonial and how many are waiting, and nothing the customer wrote. Each can turn it off on the space's Members page or with `updateMembership`. It starts on for every owner and editor, in existing spaces too.
+- Customers can take back their permission without waiting to be asked. "Changed your mind?" on the collection page and its thank-you page (`/c/SLUG/withdraw`, or `requestPermissionLinks` in the API) emails a link to each testimonial in the space sent from the address they give, where they read it as it appears and say yes or no. The answer is the same whether or not the address sent any, testimonials already withdrawn or still unconfirmed get no link, and requests are limited per address and per email address.
 
 ### Fixed
 
